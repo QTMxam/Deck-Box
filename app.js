@@ -1,6 +1,7 @@
 // ===== Einstellungen =====
 const SPEICHER = "deckbox-decks";          // Name, unter dem gespeichert wird
 const API = "https://api.scryfall.com";    // Kartendatenbank
+const FERTIG = "https://mtgjson.com/api/v5"; // Fertige, kaufbare Decks
 // Symbole, die du für ein Deck auswählen kannst: [Zeichen, Farbe]
 const SYMBOLE = [["☀️", "#f3e9c6"], ["💧", "#9cc7e8"], ["💀", "#8d8791"],
                  ["🔥", "#eba083"], ["🌳", "#9ccca0"], ["💎", "#cfd3d6"]];
@@ -59,9 +60,9 @@ function zaehlen(karten) {
 function home() {
   seite("Deckbox");
   view.append(el("div", { className: "reihe" },
-    el("button", { className: "haupt", onclick: deckUebersicht }, "Decks")));
+    el("button", { id: "knopf-decks", className: "haupt", onclick: deckUebersicht }, "Decks")));
   view.append(el("div", { className: "reihe" },
-    el("button", { className: "haupt", onclick: () => vergleich() }, "Vergleich")));
+    el("button", { id: "knopf-vergleich", className: "haupt", onclick: () => vergleich() }, "Vergleich")));
   // Neue Bereiche kannst du hier als weiteren Button ergänzen.
 }
 
@@ -117,6 +118,63 @@ function neuesDeck() {
     decks.push(deck); speichern(); deckAnsicht(deck);
   } }, "Deck anlegen");
   view.append(el("div", { className: "reihe" }, name), auswahl, anlegen);
+  fertigSuche(() => symbol);
+}
+
+// ===== Fertige Decks suchen (Daten von MTGJSON) =====
+let fertigListe;   // wird nur einmal pro App-Start geladen
+
+async function json(adresse) {
+  const r = await fetch(adresse);
+  if (!r.ok) throw new Error();
+  return (await r.json()).data;
+}
+
+async function fertigSuche(symbolHolen) {
+  const box = el("div", {}, "Lade Deckliste …");
+  view.append(el("h2", {}, "Fertiges Deck hinzufügen"), box);
+  try {
+    fertigListe = fertigListe || await json(FERTIG + "/DeckList.json");
+  } catch (e) {
+    box.textContent = "Die Deckliste konnte nicht geladen werden. Bist du online?";
+    return;
+  }
+  const feld = el("input", { type: "text", placeholder: "Deckname (englisch)" });
+  const typen = [...new Set(fertigListe.map(d => d.type))].sort();
+  const art = el("select", {}, el("option", { value: "" }, "Alle außer Commander"),
+    ...typen.map(t => el("option", { value: t }, t)));
+  art.setAttribute("aria-label", "Deck-Art");
+  const treffer = el("ul", {});
+
+  const suchen = () => {
+    const wort = feld.value.trim().toLowerCase();
+    const passend = fertigListe
+      .filter(d => art.value ? d.type === art.value : !/commander/i.test(d.type))
+      .filter(d => d.name.toLowerCase().includes(wort))
+      .sort((x, y) => (y.releaseDate || "").localeCompare(x.releaseDate || ""));  // neueste zuerst
+    treffer.replaceChildren(...passend.slice(0, 30).map(d => el("li", {},
+      el("button", { className: "name", onclick: () => fertigLaden(d, symbolHolen()) },
+        d.name, el("br"), el("small", { className: "leise" },
+          [d.type, d.code, d.releaseDate].filter(Boolean).join(" · "))))));
+    if (!passend.length) treffer.append(el("li", {}, "Nichts gefunden."));
+  };
+  feld.oninput = art.onchange = suchen;
+  box.replaceChildren(el("div", { className: "reihe" }, feld, art), treffer);
+  suchen();
+}
+
+async function fertigLaden(eintrag, symbol) {
+  try {
+    const daten = await json(FERTIG + "/decks/" + encodeURIComponent(eintrag.fileName) + ".json");
+    const karten = [];
+    // Commander (falls vorhanden) und Hauptdeck, ohne Sideboard
+    [...(daten.commander || []), ...daten.mainBoard].forEach(k => {
+      for (let i = 0; i < k.count; i++) karten.push(k.name);
+    });
+    if (!confirm("„" + eintrag.name + "“ mit " + karten.length + " Karten hinzufügen?")) return;
+    const deck = { name: eintrag.name, symbol, karten };
+    decks.push(deck); speichern(); deckAnsicht(deck);
+  } catch (e) { alert("Dieses Deck konnte nicht geladen werden."); }
 }
 
 // ===== Ansicht: ein Deck =====
