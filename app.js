@@ -161,7 +161,7 @@ function deckAnsicht(deck) {
   // Kartenliste (alphabetisch)
   const zahl = zaehlen(deck.karten);
   const namen = zusammenfassen ? Object.keys(zahl) : [...deck.karten];
-  view.append(el("ul", {}, ...namen.sort().map(n => el("li", {},
+  view.append(el("ul", { className: "stapel" }, ...namen.sort().map(n => el("li", {},
     el("button", { className: "name", onclick: () => kartenAnsicht(n, deck) },
       zusammenfassen ? zahl[n] + "× " + n : n),
     el("button", { className: "weg", onclick: () => {
