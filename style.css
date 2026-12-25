@@ -75,3 +75,16 @@ li .weg { color: var(--leise); }
 input[type=checkbox] { min-height: 0; width: 20px; height: 20px; vertical-align: -4px; accent-color: var(--akzent); }
 .reihe input[type=text] { flex-basis: 100%; }
 textarea { font: inherit; color: var(--text); background: var(--flaeche); border: 1px solid var(--linie); border-radius: 10px; padding: 10px; }
+
+/* ===== Home-Seite (dort ist "Zurück" versteckt) ===== */
+body:has(#back[hidden]) h1 {
+  flex: 1;              /* Überschrift nimmt die ganze Breite */
+  text-align: center;
+}
+body:has(#back[hidden]) .reihe button {
+  flex-basis: 100%;     /* Button über die volle Breite */
+}
+
+
+
+
