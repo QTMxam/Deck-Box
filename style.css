@@ -85,6 +85,23 @@ body:has(#back[hidden]) .reihe button {
   flex-basis: 100%;     /* Button über die volle Breite */
 }
 
+/* ===== Karten als Stapel ===== */
+.stapel { width: min(100%, 270px); margin: 0 auto; }
+.stapel li {
+  height: 370px;                 /* Höhe einer Karte */
+  align-items: flex-start;
+  background: var(--flaeche);
+  border: 7px solid #111;
+  border-radius: 14px;
+  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.3);
+}
+.stapel li + li { margin-top: -322px; }   /* Überlappung */
+.stapel li button { font-size: 14px; }
+.stapel li .name {
+  min-width: 0; padding-left: 10px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
 
 
 
