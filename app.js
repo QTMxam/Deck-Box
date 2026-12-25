@@ -60,6 +60,8 @@ function home() {
   seite("Deckbox");
   view.append(el("div", { className: "reihe" },
     el("button", { className: "haupt", onclick: deckUebersicht }, "Decks")));
+  view.append(el("div", { className: "reihe" },
+    el("button", { className: "haupt", onclick: () => vergleich() }, "Vergleich")));
   // Neue Bereiche kannst du hier als weiteren Button ergänzen.
 }
 
@@ -162,7 +164,7 @@ function deckAnsicht(deck) {
   const zahl = zaehlen(deck.karten);
   const namen = zusammenfassen ? Object.keys(zahl) : [...deck.karten];
   view.append(el("ul", { className: "stapel" }, ...namen.sort().map(n => el("li", {},
-    el("button", { className: "name", onclick: () => kartenAnsicht(n, deck) },
+    el("button", { className: "name", onclick: () => kartenAnsicht(n, () => deckAnsicht(deck)) },
       zusammenfassen ? zahl[n] + "× " + n : n),
     el("button", { className: "weg", onclick: () => {
       deck.karten.splice(deck.karten.indexOf(n), 1);   // entfernt genau eine
@@ -199,6 +201,58 @@ async function teilen(deck) {
   } catch (e) {}
 }
 
+// ===== Ansicht: zwei Decks vergleichen =====
+// a und b sind die Nummern der gewählten Decks in der Liste
+function vergleich(a = 0, b = 1) {
+  seite("Vergleich", home);
+  if (decks.length < 2) {
+    view.append(el("p", {}, "Du brauchst mindestens zwei Decks."));
+    return;
+  }
+
+  // Auswahlfeld für ein Deck
+  const wahl = (nummer, titel) => {
+    const feld = el("select", {}, ...decks.map((d, i) => el("option", { value: i }, d.name)));
+    feld.value = nummer;
+    feld.setAttribute("aria-label", titel);
+    return feld;
+  };
+  const wahlA = wahl(a, "Deck A");
+  const wahlB = wahl(b, "Deck B");
+  wahlA.onchange = wahlB.onchange = () => vergleich(Number(wahlA.value), Number(wahlB.value));
+
+  const haken = el("input", { type: "checkbox", checked: zusammenfassen });
+  haken.onchange = () => { zusammenfassen = haken.checked; vergleich(a, b); };
+  view.append(
+    el("div", { className: "reihe wahl" }, el("label", {}, "A ", wahlA), el("label", {}, "B ", wahlB)),
+    el("p", {}, el("label", {}, haken, " Doppelte zusammenfassen")));
+
+  // Aufteilen: nur A, in beiden, nur B
+  const zahlA = zaehlen(decks[a].karten);
+  const zahlB = zaehlen(decks[b].karten);
+  const nurA = {}, beide = {}, nurB = {};
+  Object.keys({ ...zahlA, ...zahlB }).sort().forEach(n => {
+    const x = zahlA[n] || 0, y = zahlB[n] || 0;
+    const gemeinsam = Math.min(x, y);
+    if (gemeinsam) beide[n] = gemeinsam;
+    if (x > gemeinsam) nurA[n] = x - gemeinsam;
+    if (y > gemeinsam) nurB[n] = y - gemeinsam;
+  });
+
+  // Eine Spalte als Kartenstapel
+  const spalte = (titel, zahl) => {
+    const namen = Object.entries(zahl).flatMap(([n, z]) =>
+      zusammenfassen ? [[n, z + "× " + n]] : Array(z).fill([n, n]));
+    const summe = Object.values(zahl).reduce((s, z) => s + z, 0);
+    return el("section", {},
+      el("h2", {}, titel + " (" + summe + ")"),
+      el("ul", { className: "stapel" }, ...namen.map(([n, text]) => el("li", {},
+        el("button", { className: "name", onclick: () => kartenAnsicht(n, () => vergleich(a, b)) }, text)))));
+  };
+  view.append(el("div", { className: "spalten" },
+    spalte("Nur A", nurA), spalte("A + B", beide), spalte("Nur B", nurB)));
+}
+
 // ===== Kartendaten von Scryfall =====
 const zwischenspeicher = {};
 async function karteLaden(name) {
@@ -211,8 +265,8 @@ async function karteLaden(name) {
 }
 
 // ===== Ansicht: eine Karte =====
-async function kartenAnsicht(name, deck) {
-  seite(name, () => deckAnsicht(deck));
+async function kartenAnsicht(name, zurueck) {
+  seite(name, zurueck);
   const box = el("div", { className: "karte" }, "Lade Karte …");
   view.append(box);
   try {
